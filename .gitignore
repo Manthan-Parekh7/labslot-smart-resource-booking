@@ -1,6 +1,18 @@
+# Environment variables
+.env
+
 # Compiled class file
 *.class
+target/
 
+
+# IntelliJ
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
 # Log file
 *.log
 
