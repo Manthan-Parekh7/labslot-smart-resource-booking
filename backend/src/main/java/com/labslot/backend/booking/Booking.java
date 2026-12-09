@@ -1,0 +1,114 @@
+package com.labslot.backend.booking;
+
+import com.labslot.backend.resource.Resource;
+import com.labslot.backend.user.User;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * JPA entity mapping the {@code bookings} table defined in V2 Flyway migration.
+ */
+@Entity
+@Table(name = "bookings")
+public class Booking {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "resource_id", nullable = false)
+    private Resource resource;
+
+    @Column(name = "start_time", nullable = false)
+    private Instant startTime;
+
+    @Column(name = "end_time", nullable = false)
+    private Instant endTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private BookingStatus status;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    protected Booking() {
+    }
+
+    public Booking(User user, Resource resource, Instant startTime, Instant endTime) {
+        this(user, resource, startTime, endTime, BookingStatus.CONFIRMED);
+    }
+
+    public Booking(
+            User user,
+            Resource resource,
+            Instant startTime,
+            Instant endTime,
+            BookingStatus status
+    ) {
+        this.user = Objects.requireNonNull(user, "user must not be null");
+        this.resource = Objects.requireNonNull(resource, "resource must not be null");
+        this.startTime = Objects.requireNonNull(startTime, "startTime must not be null");
+        this.endTime = Objects.requireNonNull(endTime, "endTime must not be null");
+        this.status = Objects.requireNonNull(status, "status must not be null");
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = Instant.now();
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public Resource getResource() {
+        return resource;
+    }
+
+    public Instant getStartTime() {
+        return startTime;
+    }
+
+    public Instant getEndTime() {
+        return endTime;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
+    }
+}
