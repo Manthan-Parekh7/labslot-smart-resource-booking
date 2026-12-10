@@ -76,6 +76,23 @@ public class IdempotencyRecord {
         }
     }
 
+    /**
+     * Records the completed response snapshot once for this idempotency record.
+     */
+    public void completeResponse(int responseStatus, JsonNode responseBody) {
+        if (responseStatus < 100 || responseStatus > 599) {
+            throw new IllegalArgumentException("responseStatus must be a valid HTTP status code");
+        }
+        if (responseBody == null) {
+            throw new IllegalArgumentException("responseBody must not be null");
+        }
+        if (this.responseStatus != null || this.responseBody != null) {
+            throw new IllegalStateException("Idempotency response has already been completed");
+        }
+        this.responseStatus = responseStatus;
+        this.responseBody = responseBody;
+    }
+
     public Long getId() {
         return id;
     }
