@@ -137,4 +137,75 @@ class ResourceServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("999999");
     }
+
+    @Test
+    void rejectsInvalidInputsOnCreate() {
+        String tooLongName = "a".repeat(151);
+
+        assertThatThrownBy(() -> resourceService.createResource(null, ResourceCategory.LAB, "desc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("name");
+
+        assertThatThrownBy(() -> resourceService.createResource("   ", ResourceCategory.LAB, "desc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("name");
+
+        assertThatThrownBy(() -> resourceService.createResource(tooLongName, ResourceCategory.LAB, "desc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("150");
+
+        assertThatThrownBy(() -> resourceService.createResource("Valid Name", null, "desc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("category");
+    }
+
+    @Test
+    void rejectsInvalidInputsOnUpdateWithoutModifyingPersistedResource() {
+        Resource created = resourceService.createResource(
+                "Original Lab",
+                ResourceCategory.LAB,
+                "Original description"
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        String tooLongName = "b".repeat(151);
+
+        assertThatThrownBy(() -> resourceService.updateResourceDetails(
+                created.getId(), null, ResourceCategory.CAMERA, "New desc"
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("name");
+
+        assertThatThrownBy(() -> resourceService.updateResourceDetails(
+                created.getId(), " \t\n ", ResourceCategory.CAMERA, "New desc"
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("name");
+
+        assertThatThrownBy(() -> resourceService.updateResourceDetails(
+                created.getId(), tooLongName, ResourceCategory.CAMERA, "New desc"
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("150");
+
+        assertThatThrownBy(() -> resourceService.updateResourceDetails(
+                created.getId(), "Updated Lab", null, "New desc"
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("category");
+
+        assertThatThrownBy(() -> resourceService.updateResourceStatus(created.getId(), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("status");
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Resource reloaded = resourceService.getResourceById(created.getId());
+        assertThat(reloaded.getName()).isEqualTo("Original Lab");
+        assertThat(reloaded.getCategory()).isEqualTo(ResourceCategory.LAB);
+        assertThat(reloaded.getDescription()).isEqualTo("Original description");
+        assertThat(reloaded.getStatus()).isEqualTo(ResourceStatus.ACTIVE);
+    }
 }
