@@ -80,6 +80,22 @@ public class Booking {
         }
     }
 
+    /**
+     * Transitions this booking from {@link BookingStatus#CONFIRMED} to {@link BookingStatus#CANCELLED}
+     * if {@code cancelledAt} is strictly before {@code startTime}.
+     */
+    public void cancel(Instant cancelledAt) {
+        Objects.requireNonNull(cancelledAt, "cancelledAt must not be null");
+        if (this.status == BookingStatus.CANCELLED) {
+            throw new BookingAlreadyCancelledException(this.id);
+        }
+        if (!cancelledAt.isBefore(this.startTime)) {
+            throw new BookingCancellationWindowExpiredException(this.id, this.startTime);
+        }
+        this.status = BookingStatus.CANCELLED;
+        this.cancelledAt = cancelledAt;
+    }
+
     public Long getId() {
         return id;
     }

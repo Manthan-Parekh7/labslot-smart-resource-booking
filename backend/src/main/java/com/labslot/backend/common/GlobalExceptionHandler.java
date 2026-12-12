@@ -2,7 +2,10 @@ package com.labslot.backend.common;
 
 import com.labslot.backend.auth.DuplicateEmailException;
 import com.labslot.backend.auth.InvalidCredentialsException;
+import com.labslot.backend.booking.BookingAlreadyCancelledException;
+import com.labslot.backend.booking.BookingCancellationWindowExpiredException;
 import com.labslot.backend.booking.BookingConflictException;
+import com.labslot.backend.booking.BookingNotFoundException;
 import com.labslot.backend.booking.IdempotencyKeyMismatchException;
 import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceNotFoundException;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /**
  * Central exception-to-HTTP mapping for REST controllers.
@@ -65,6 +69,18 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid parameter: " + ex.getName(),
+                request.getRequestURI()
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiErrorResponse> handleIllegalArgument(
             IllegalArgumentException ex,
@@ -100,6 +116,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             DuplicateEmailException.class,
             BookingConflictException.class,
+            BookingAlreadyCancelledException.class,
+            BookingCancellationWindowExpiredException.class,
             IdempotencyKeyMismatchException.class,
             ResourceNotActiveException.class
     })
@@ -110,7 +128,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
     }
 
-    @ExceptionHandler({UserNotFoundException.class, ResourceNotFoundException.class})
+    @ExceptionHandler({UserNotFoundException.class, ResourceNotFoundException.class, BookingNotFoundException.class})
     public ResponseEntity<ApiErrorResponse> handleNotFound(
             RuntimeException ex,
             HttpServletRequest request
