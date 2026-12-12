@@ -4,6 +4,7 @@ import com.labslot.backend.auth.DuplicateEmailException;
 import com.labslot.backend.auth.InvalidCredentialsException;
 import com.labslot.backend.booking.BookingConflictException;
 import com.labslot.backend.booking.IdempotencyKeyMismatchException;
+import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceNotFoundException;
 import com.labslot.backend.user.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -51,6 +53,18 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Malformed request body", request.getRequestURI());
     }
 
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingHeader(
+            MissingRequestHeaderException ex,
+            HttpServletRequest request
+    ) {
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Missing required header: " + ex.getHeaderName(),
+                request.getRequestURI()
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiErrorResponse> handleIllegalArgument(
             IllegalArgumentException ex,
@@ -83,7 +97,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, "Access denied", request.getRequestURI());
     }
 
-    @ExceptionHandler({DuplicateEmailException.class, BookingConflictException.class, IdempotencyKeyMismatchException.class})
+    @ExceptionHandler({
+            DuplicateEmailException.class,
+            BookingConflictException.class,
+            IdempotencyKeyMismatchException.class,
+            ResourceNotActiveException.class
+    })
     public ResponseEntity<ApiErrorResponse> handleConflict(
             RuntimeException ex,
             HttpServletRequest request

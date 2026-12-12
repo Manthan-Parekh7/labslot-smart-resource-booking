@@ -1,6 +1,7 @@
 package com.labslot.backend.booking;
 
 import com.labslot.backend.resource.Resource;
+import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceNotFoundException;
 import com.labslot.backend.resource.ResourceRepository;
 import com.labslot.backend.resource.ResourceStatus;
@@ -43,9 +44,7 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException(resourceId));
 
         if (resource.getStatus() != ResourceStatus.ACTIVE) {
-            throw new IllegalStateException(
-                    "Resource " + resourceId + " is not active for booking (status: " + resource.getStatus() + ")"
-            );
+            throw new ResourceNotActiveException(resourceId, resource.getStatus());
         }
 
         if (bookingRepository.existsOverlappingConfirmedBooking(resourceId, startTime, endTime)) {

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.labslot.backend.resource.Resource;
 import com.labslot.backend.resource.ResourceCategory;
+import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceRepository;
 import com.labslot.backend.resource.ResourceStatus;
 import com.labslot.backend.user.User;
@@ -175,7 +176,7 @@ class IdempotentBookingServiceTest {
         assertThatThrownBy(() -> idempotentBookingService.createBooking(
                 user.getId(), failedKey, maintenanceResource.getId(), START, END
         ))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ResourceNotActiveException.class)
                 .hasMessageContaining("MAINTENANCE");
 
         assertThat(idempotencyRecordRepository.findByUserIdAndIdempotencyKey(

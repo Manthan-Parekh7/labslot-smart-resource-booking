@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.labslot.backend.resource.Resource;
 import com.labslot.backend.resource.ResourceCategory;
+import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceNotFoundException;
 import com.labslot.backend.resource.ResourceRepository;
 import com.labslot.backend.resource.ResourceStatus;
@@ -108,11 +109,11 @@ class BookingServiceTest {
         Instant end = Instant.parse("2026-12-20T10:00:00Z");
 
         assertThatThrownBy(() -> bookingService.createBooking(user.getId(), maintenance.getId(), start, end))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ResourceNotActiveException.class)
                 .hasMessageContaining("MAINTENANCE");
 
         assertThatThrownBy(() -> bookingService.createBooking(user.getId(), inactive.getId(), start, end))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(ResourceNotActiveException.class)
                 .hasMessageContaining("INACTIVE");
     }
 
