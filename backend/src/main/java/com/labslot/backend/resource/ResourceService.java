@@ -1,6 +1,11 @@
 package com.labslot.backend.resource;
 
 import java.util.List;
+import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,7 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ResourceService {
 
+    static final int MAX_PAGE_SIZE = 100;
     private static final int MAX_NAME_LENGTH = 150;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "name", "category", "status", "createdAt", "updatedAt"
+    );
 
     private final ResourceRepository resourceRepository;
 
@@ -31,6 +40,15 @@ public class ResourceService {
     }
 
     @Transactional(readOnly = true)
+    public ResourceResponse getResourceForViewer(Long id, boolean isAdmin) {
+        Resource resource = findExistingResource(id);
+        if (!isAdmin && resource.getStatus() != ResourceStatus.ACTIVE) {
+            throw new ResourceNotFoundException(id);
+        }
+        return ResourceResponse.from(resource);
+    }
+
+    @Transactional(readOnly = true)
     public List<Resource> listResources(ResourceCategory category, ResourceStatus status) {
         if (category != null && status != null) {
             return resourceRepository.findByCategoryAndStatus(category, status);
@@ -42,6 +60,15 @@ public class ResourceService {
             return resourceRepository.findByStatus(status);
         }
         return resourceRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public ResourcePageResponse listResourcesPage(boolean isAdmin, int page, int size, Sort sort) {
+        Pageable pageable = buildValidatedPageable(page, size, sort);
+        Page<Resource> resources = isAdmin
+                ? resourceRepository.findAll(pageable)
+                : resourceRepository.findByStatus(ResourceStatus.ACTIVE, pageable);
+        return ResourcePageResponse.from(resources);
     }
 
     @Transactional
@@ -64,17 +91,41 @@ public class ResourceService {
         if (status == null) {
             throw new IllegalArgumentException("Resource status must not be null");
         }
-        Resource resource = findExistingResource(id);
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Resource id must be positive");
+        }
+        // Acquire the same pessimistic write lock used by booking creation so status
+        // transitions and booking creation serialize on the resource row.
+        Resource resource = resourceRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(id));
         resource.setStatus(status);
         return resourceRepository.save(resource);
     }
 
     private Resource findExistingResource(Long id) {
-        if (id == null) {
-            throw new IllegalArgumentException("Resource id must not be null");
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Resource id must be positive");
         }
         return resourceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(id));
+    }
+
+    private Pageable buildValidatedPageable(int page, int size, Sort sort) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page must be greater than or equal to 0");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new IllegalArgumentException("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        Sort effectiveSort = (sort == null || sort.isUnsorted())
+                ? Sort.by(Sort.Direction.DESC, "createdAt")
+                : sort;
+        for (Sort.Order order : effectiveSort) {
+            if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
+                throw new IllegalArgumentException("Unsupported sort field: " + order.getProperty());
+            }
+        }
+        return PageRequest.of(page, size, effectiveSort);
     }
 
     private void validateResourceDetails(String name, ResourceCategory category) {
