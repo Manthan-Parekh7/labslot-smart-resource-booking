@@ -1,6 +1,7 @@
 package com.labslot.backend.resource;
 
 import jakarta.validation.Valid;
+import java.time.Instant;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -50,6 +51,18 @@ public class ResourceController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(resourceService.getResourceForViewer(id, isAdmin(authentication)));
+    }
+
+    @GetMapping("/{id}/availability")
+    public ResponseEntity<ResourceAvailabilityResponse> getResourceAvailability(
+            @PathVariable Long id,
+            @RequestParam Instant startTime,
+            @RequestParam Instant endTime,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                resourceService.checkAvailability(id, startTime, endTime, isAdmin(authentication))
+        );
     }
 
     @PostMapping

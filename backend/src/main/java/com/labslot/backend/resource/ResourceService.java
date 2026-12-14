@@ -1,5 +1,7 @@
 package com.labslot.backend.resource;
 
+import com.labslot.backend.booking.BookingRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -22,9 +24,14 @@ public class ResourceService {
     );
 
     private final ResourceRepository resourceRepository;
+    private final BookingRepository bookingRepository;
 
-    public ResourceService(ResourceRepository resourceRepository) {
+    public ResourceService(
+            ResourceRepository resourceRepository,
+            BookingRepository bookingRepository
+    ) {
         this.resourceRepository = resourceRepository;
+        this.bookingRepository = bookingRepository;
     }
 
     @Transactional
@@ -46,6 +53,44 @@ public class ResourceService {
             throw new ResourceNotFoundException(id);
         }
         return ResourceResponse.from(resource);
+    }
+
+    @Transactional(readOnly = true)
+    public ResourceAvailabilityResponse checkAvailability(
+            Long resourceId,
+            Instant startTime,
+            Instant endTime,
+            boolean isAdmin
+    ) {
+        if (startTime == null || endTime == null) {
+            throw new IllegalArgumentException("startTime and endTime must not be null");
+        }
+        if (!startTime.isBefore(endTime)) {
+            throw new IllegalArgumentException("startTime must be strictly before endTime");
+        }
+        Resource resource = findExistingResource(resourceId);
+        if (!isAdmin && resource.getStatus() != ResourceStatus.ACTIVE) {
+            throw new ResourceNotFoundException(resourceId);
+        }
+        if (resource.getStatus() == ResourceStatus.MAINTENANCE) {
+            return ResourceAvailabilityResponse.unavailable(
+                    resourceId, startTime, endTime, ResourceAvailabilityReason.RESOURCE_MAINTENANCE
+            );
+        }
+        if (resource.getStatus() == ResourceStatus.INACTIVE) {
+            return ResourceAvailabilityResponse.unavailable(
+                    resourceId, startTime, endTime, ResourceAvailabilityReason.RESOURCE_INACTIVE
+            );
+        }
+        boolean overlapping = bookingRepository.existsOverlappingConfirmedBooking(
+                resourceId, startTime, endTime
+        );
+        if (overlapping) {
+            return ResourceAvailabilityResponse.unavailable(
+                    resourceId, startTime, endTime, ResourceAvailabilityReason.TIME_SLOT_UNAVAILABLE
+            );
+        }
+        return ResourceAvailabilityResponse.available(resourceId, startTime, endTime);
     }
 
     @Transactional(readOnly = true)
