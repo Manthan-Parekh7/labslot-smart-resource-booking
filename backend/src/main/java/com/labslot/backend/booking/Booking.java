@@ -52,6 +52,16 @@ public class Booking {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
+
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
+    private String rejectionReason;
+
     protected Booking() {
     }
 
@@ -96,6 +106,51 @@ public class Booking {
         this.cancelledAt = cancelledAt;
     }
 
+    /**
+     * Approves a {@link BookingStatus#PENDING} booking, transitioning it to
+     * {@link BookingStatus#CONFIRMED} and recording the reviewing administrator and timestamp.
+     */
+    public void approve(User administrator, Instant reviewedAt) {
+        Objects.requireNonNull(administrator, "administrator must not be null");
+        Objects.requireNonNull(reviewedAt, "reviewedAt must not be null");
+        if (this.status != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only PENDING bookings can be approved (current status: " + this.status + ")"
+            );
+        }
+        this.status = BookingStatus.CONFIRMED;
+        this.reviewedBy = administrator;
+        this.reviewedAt = reviewedAt;
+        this.rejectionReason = null;
+    }
+
+    /**
+     * Rejects a {@link BookingStatus#PENDING} booking, transitioning it to
+     * {@link BookingStatus#REJECTED} and recording the reviewing administrator, timestamp,
+     * and optional normalized rejection reason.
+     */
+    public void reject(User administrator, Instant reviewedAt, String rejectionReason) {
+        Objects.requireNonNull(administrator, "administrator must not be null");
+        Objects.requireNonNull(reviewedAt, "reviewedAt must not be null");
+        if (this.status != BookingStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Only PENDING bookings can be rejected (current status: " + this.status + ")"
+            );
+        }
+        this.status = BookingStatus.REJECTED;
+        this.reviewedBy = administrator;
+        this.reviewedAt = reviewedAt;
+        this.rejectionReason = normalizeRejectionReason(rejectionReason);
+    }
+
+    private static String normalizeRejectionReason(String rejectionReason) {
+        if (rejectionReason == null) {
+            return null;
+        }
+        String trimmed = rejectionReason.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public Long getId() {
         return id;
     }
@@ -126,5 +181,17 @@ public class Booking {
 
     public Instant getCancelledAt() {
         return cancelledAt;
+    }
+
+    public User getReviewedBy() {
+        return reviewedBy;
+    }
+
+    public Instant getReviewedAt() {
+        return reviewedAt;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
     }
 }
