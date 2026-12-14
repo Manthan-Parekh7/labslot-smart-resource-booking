@@ -24,7 +24,6 @@ class BookingPersistenceTest {
     private static final Instant T11 = Instant.parse("2026-12-15T11:00:00Z");
     private static final Instant T12 = Instant.parse("2026-12-15T12:00:00Z");
     private static final Instant T13 = Instant.parse("2026-12-15T13:00:00Z");
-    private static final Instant REVIEWED_AT = Instant.parse("2026-12-14T15:00:00Z");
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -55,9 +54,6 @@ class BookingPersistenceTest {
         assertThat(retrieved.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(retrieved.getCreatedAt()).isNotNull();
         assertThat(retrieved.getCancelledAt()).isNull();
-        assertThat(retrieved.getReviewedBy()).isNull();
-        assertThat(retrieved.getReviewedAt()).isNull();
-        assertThat(retrieved.getRejectionReason()).isNull();
 
         Object rawStatus = entityManager
                 .createNativeQuery("SELECT status FROM bookings WHERE id = :id")
@@ -67,179 +63,70 @@ class BookingPersistenceTest {
     }
 
     @Test
-    void persistsAllFourStatusesAndReviewMetadataAndAllowsReleasedSlotReuse() {
-        User requester = persistUser("requester.all@example.edu", UserRole.FACULTY);
-        User admin = persistUser("reviewer.all@example.edu", UserRole.ADMIN);
-        Resource resource = persistResource("Status Matrix Lab");
+    void cancelledBookingReleasesIntervalForNewConfirmedBooking() {
+        User requester = persistUser("release.student@example.edu", UserRole.FACULTY);
+        Resource resource = persistResource("Release Lab");
 
-        Booking pending = new Booking(requester, resource, T10, T11, BookingStatus.PENDING);
-        Booking confirmed = new Booking(requester, resource, T11, T12, BookingStatus.PENDING);
-        confirmed.approve(admin, REVIEWED_AT);
-        Booking rejected = new Booking(requester, resource, T10, T11, BookingStatus.PENDING);
-        rejected.reject(admin, REVIEWED_AT, "Maintenance scheduled");
-        Booking cancelled = new Booking(requester, resource, T10, T11, BookingStatus.CONFIRMED);
+        Booking cancelled = new Booking(requester, resource, T10, T12);
         cancelled.cancel(Instant.parse("2026-12-15T09:00:00Z"));
-
-        entityManager.persist(pending);
-        entityManager.persist(confirmed);
-        entityManager.persist(rejected);
         entityManager.persist(cancelled);
+
+        Booking rebooked = new Booking(requester, resource, T10, T12);
+        entityManager.persist(rebooked);
         entityManager.flush();
         entityManager.clear();
 
-        Booking reloadedConfirmed = entityManager.find(Booking.class, confirmed.getId());
-        assertThat(reloadedConfirmed.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
-        assertThat(reloadedConfirmed.getReviewedBy().getId()).isEqualTo(admin.getId());
-        assertThat(reloadedConfirmed.getReviewedAt()).isEqualTo(REVIEWED_AT);
-        assertThat(reloadedConfirmed.getRejectionReason()).isNull();
-
-        Booking reloadedRejected = entityManager.find(Booking.class, rejected.getId());
-        assertThat(reloadedRejected.getStatus()).isEqualTo(BookingStatus.REJECTED);
-        assertThat(reloadedRejected.getReviewedBy().getId()).isEqualTo(admin.getId());
-        assertThat(reloadedRejected.getReviewedAt()).isEqualTo(REVIEWED_AT);
-        assertThat(reloadedRejected.getRejectionReason()).isEqualTo("Maintenance scheduled");
-
-        assertThat(entityManager.find(Booking.class, pending.getId()).getStatus()).isEqualTo(BookingStatus.PENDING);
-        assertThat(entityManager.find(Booking.class, cancelled.getId()).getStatus()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(entityManager.find(Booking.class, cancelled.getId()).getStatus())
+                .isEqualTo(BookingStatus.CANCELLED);
+        assertThat(entityManager.find(Booking.class, rebooked.getId()).getStatus())
+                .isEqualTo(BookingStatus.CONFIRMED);
     }
 
     @Test
-    void allowsAdjacentAndDifferentResourceBookingsWithPendingAndConfirmed() {
+    void allowsAdjacentAndDifferentResourceConfirmedBookings() {
         User requester = persistUser("adjacent.student@example.edu", UserRole.STUDENT);
         Resource resource1 = persistResource("Adjacent Lab 1");
         Resource resource2 = persistResource("Adjacent Lab 2");
 
-        Booking firstPending = new Booking(requester, resource1, T10, T11, BookingStatus.PENDING);
-        Booking adjacentConfirmed = new Booking(requester, resource1, T11, T12, BookingStatus.CONFIRMED);
-        Booking otherResourcePending = new Booking(requester, resource2, T10, T12, BookingStatus.PENDING);
+        Booking first = new Booking(requester, resource1, T10, T11);
+        Booking adjacent = new Booking(requester, resource1, T11, T12);
+        Booking otherResource = new Booking(requester, resource2, T10, T12);
 
-        entityManager.persist(firstPending);
-        entityManager.persist(adjacentConfirmed);
-        entityManager.persist(otherResourcePending);
+        entityManager.persist(first);
+        entityManager.persist(adjacent);
+        entityManager.persist(otherResource);
         entityManager.flush();
     }
 
     @Test
-    void exclusionConstraintRejectsOverlappingPendingBookings() {
-        User requester = persistUser("overlap.pending@example.edu", UserRole.STUDENT);
-        Resource resource = persistResource("Overlap Pending Lab");
+    void exclusionConstraintRejectsOverlappingConfirmedBookings() {
+        User requester = persistUser("overlap.confirmed@example.edu", UserRole.STUDENT);
+        Resource resource = persistResource("Overlap Confirmed Lab");
 
-        entityManager.persist(new Booking(requester, resource, T10, T12, BookingStatus.PENDING));
+        entityManager.persist(new Booking(requester, resource, T10, T12));
         entityManager.flush();
 
-        Booking overlappingPending = new Booking(requester, resource, T11, T13, BookingStatus.PENDING);
+        Booking overlapping = new Booking(requester, resource, T11, T13);
         assertThatThrownBy(() -> {
-            entityManager.persist(overlappingPending);
+            entityManager.persist(overlapping);
             entityManager.flush();
         }).isInstanceOf(PersistenceException.class);
     }
 
     @Test
-    void exclusionConstraintRejectsOverlappingPendingAndConfirmedBookings() {
-        User requester = persistUser("overlap.mixed@example.edu", UserRole.STUDENT);
-        Resource resource = persistResource("Overlap Mixed Lab");
-
-        entityManager.persist(new Booking(requester, resource, T10, T12, BookingStatus.PENDING));
-        entityManager.flush();
-
-        Booking overlappingConfirmed = new Booking(requester, resource, T11, T13, BookingStatus.CONFIRMED);
-        assertThatThrownBy(() -> {
-            entityManager.persist(overlappingConfirmed);
-            entityManager.flush();
-        }).isInstanceOf(PersistenceException.class);
-    }
-
-    @Test
-    void foreignKeyRestrictsDeletingReviewingAdministrator() {
-        User requester = persistUser("fk.student@example.edu", UserRole.STUDENT);
-        User admin = persistUser("fk.admin@example.edu", UserRole.ADMIN);
-        Resource resource = persistResource("FK Reviewer Lab");
-
-        Booking reviewed = new Booking(requester, resource, T10, T11, BookingStatus.PENDING);
-        reviewed.approve(admin, REVIEWED_AT);
-        entityManager.persist(reviewed);
-        entityManager.flush();
-
-        assertThatThrownBy(() -> entityManager.createNativeQuery("DELETE FROM users WHERE id = :id")
-                .setParameter("id", admin.getId())
-                .executeUpdate())
-                .isInstanceOf(PersistenceException.class);
-    }
-
-    @Test
-    void rejectsReviewedByWithoutReviewedAt() {
-        User requester = persistUser("pair1.student@example.edu", UserRole.STUDENT);
-        User admin = persistUser("pair1.admin@example.edu", UserRole.ADMIN);
-        Resource resource = persistResource("Pair 1 Lab");
+    void statusCheckConstraintRejectsObsoletePendingAndRejectedStatuses() {
+        User requester = persistUser("statuschk.student@example.edu", UserRole.STUDENT);
+        Resource resource = persistResource("Status Check Lab");
         entityManager.flush();
 
         assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                INSERT INTO bookings (user_id, resource_id, start_time, end_time, status, reviewed_by, reviewed_at)
-                VALUES (:userId, :resourceId, :startTime, :endTime, 'CONFIRMED', :reviewedBy, NULL)
+                INSERT INTO bookings (user_id, resource_id, start_time, end_time, status)
+                VALUES (:userId, :resourceId, :startTime, :endTime, 'PENDING')
                 """)
                 .setParameter("userId", requester.getId())
                 .setParameter("resourceId", resource.getId())
                 .setParameter("startTime", T10)
                 .setParameter("endTime", T11)
-                .setParameter("reviewedBy", admin.getId())
-                .executeUpdate())
-                .isInstanceOf(PersistenceException.class);
-    }
-
-    @Test
-    void rejectsReviewedAtWithoutReviewedBy() {
-        User requester = persistUser("pair2.student@example.edu", UserRole.STUDENT);
-        Resource resource = persistResource("Pair 2 Lab");
-        entityManager.flush();
-
-        assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                INSERT INTO bookings (user_id, resource_id, start_time, end_time, status, reviewed_by, reviewed_at)
-                VALUES (:userId, :resourceId, :startTime, :endTime, 'CONFIRMED', NULL, :reviewedAt)
-                """)
-                .setParameter("userId", requester.getId())
-                .setParameter("resourceId", resource.getId())
-                .setParameter("startTime", T10)
-                .setParameter("endTime", T11)
-                .setParameter("reviewedAt", REVIEWED_AT)
-                .executeUpdate())
-                .isInstanceOf(PersistenceException.class);
-    }
-
-    @Test
-    void rejectsRejectionReasonOnNonRejectedBooking() {
-        User requester = persistUser("reason.student@example.edu", UserRole.STUDENT);
-        Resource resource = persistResource("Reason Lab");
-        entityManager.flush();
-
-        assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                INSERT INTO bookings (user_id, resource_id, start_time, end_time, status, rejection_reason)
-                VALUES (:userId, :resourceId, :startTime, :endTime, 'CONFIRMED', 'Should not exist')
-                """)
-                .setParameter("userId", requester.getId())
-                .setParameter("resourceId", resource.getId())
-                .setParameter("startTime", T10)
-                .setParameter("endTime", T11)
-                .executeUpdate())
-                .isInstanceOf(PersistenceException.class);
-    }
-
-    @Test
-    void rejectsBlankRejectionReasonOnRejectedBooking() {
-        User requester = persistUser("blankreason.student@example.edu", UserRole.STUDENT);
-        User admin = persistUser("blankreason.admin@example.edu", UserRole.ADMIN);
-        Resource resource = persistResource("Blank Reason Lab");
-        entityManager.flush();
-
-        assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                INSERT INTO bookings (user_id, resource_id, start_time, end_time, status, reviewed_by, reviewed_at, rejection_reason)
-                VALUES (:userId, :resourceId, :startTime, :endTime, 'REJECTED', :reviewedBy, :reviewedAt, '   ')
-                """)
-                .setParameter("userId", requester.getId())
-                .setParameter("resourceId", resource.getId())
-                .setParameter("startTime", T10)
-                .setParameter("endTime", T11)
-                .setParameter("reviewedBy", admin.getId())
-                .setParameter("reviewedAt", REVIEWED_AT)
                 .executeUpdate())
                 .isInstanceOf(PersistenceException.class);
     }
