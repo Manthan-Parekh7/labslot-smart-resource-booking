@@ -13,6 +13,7 @@ export function getNavigationItemsForRole(role) {
     case 'ADMIN':
       return [
         { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
+        { label: 'My Bookings', to: '/bookings/me', icon: CalendarCheck2 },
         { label: 'Manage Resources', to: '/admin/resources', icon: Boxes },
         { label: 'All Bookings', to: '/admin/bookings', icon: ClipboardList },
         { label: 'Users', to: '/admin/users', icon: Users },

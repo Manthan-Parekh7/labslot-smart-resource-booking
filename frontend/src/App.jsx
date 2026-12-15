@@ -4,6 +4,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import { getDashboardPathForRole } from '@/context/authState';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
+import { BookingDetailsPage } from '@/features/bookings/pages/BookingDetailsPage';
+import { MyBookingsPage } from '@/features/bookings/pages/MyBookingsPage';
 import { AdminDashboardPage } from '@/features/dashboard/pages/AdminDashboardPage';
 import { FacultyDashboardPage } from '@/features/dashboard/pages/FacultyDashboardPage';
 import { NotFoundPage } from '@/features/dashboard/pages/NotFoundPage';
@@ -62,18 +64,8 @@ export function App() {
               <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'FACULTY', 'ADMIN']} />}>
                 <Route path="/resources" element={<ResourceBrowsePage />} />
                 <Route path="/resources/:id" element={<ResourceDetailsPage />} />
-              </Route>
-
-              <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'FACULTY']} />}>
-                <Route
-                  path="/bookings/me"
-                  element={
-                    <PlaceholderPage
-                      title="My Bookings"
-                      description="View your confirmed reservations and cancel eligible bookings."
-                    />
-                  }
-                />
+                <Route path="/bookings/me" element={<MyBookingsPage />} />
+                <Route path="/bookings/:id" element={<BookingDetailsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>

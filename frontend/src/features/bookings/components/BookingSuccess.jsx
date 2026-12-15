@@ -50,7 +50,12 @@ export function BookingSuccess({ booking, resource, onBookAnother }) {
         </dl>
 
         <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4">
-          <Button onClick={onBookAnother}>Check Another Time Slot</Button>
+          <Link to="/bookings/me">
+            <Button>View My Bookings</Button>
+          </Link>
+          <Button variant="secondary" onClick={onBookAnother}>
+            Check Another Time Slot
+          </Button>
           <Link to="/resources">
             <Button variant="secondary">Browse Resources</Button>
           </Link>

@@ -18,6 +18,57 @@ export async function createBooking(
   return response.data;
 }
 
+export async function getMyBookings(
+  { page = 0, size = 20, sort = 'createdAt,desc' } = {},
+  signal
+) {
+  const response = await apiClient.get('/bookings/me', {
+    params: { page, size, sort },
+    signal,
+  });
+  return response.data;
+}
+
+export async function getBookingById(bookingId, signal) {
+  const response = await apiClient.get(`/bookings/${bookingId}`, {
+    signal,
+  });
+  return response.data;
+}
+
+export async function cancelBooking(bookingId, signal) {
+  const response = await apiClient.patch(`/bookings/${bookingId}/cancel`, null, {
+    signal,
+  });
+  return response.data;
+}
+
+export function classifyCancellationError(apiError) {
+  if (apiError.status === 0) {
+    return 'Unable to reach the server while cancelling this booking. Please try again.';
+  }
+  if (apiError.status === 403) {
+    return 'You do not have permission to cancel this booking.';
+  }
+  if (apiError.status === 404) {
+    return 'This booking could not be found.';
+  }
+  if (apiError.status === 409) {
+    const msg = apiError.message || '';
+    if (msg.includes('already cancelled')) {
+      return 'This booking has already been cancelled.';
+    }
+    if (msg.includes('start time')) {
+      return 'This booking cannot be cancelled because its scheduled start time has already been reached or passed.';
+    }
+    return msg || 'This booking can no longer be cancelled.';
+  }
+  if (apiError.status >= 500) {
+    return 'The server encountered an error while cancelling this booking. Please try again.';
+  }
+  return apiError.message || 'Unable to cancel this booking.';
+}
+
 export function classifyBookingError(apiError) {
   if (apiError.status === 0) {
     return {
