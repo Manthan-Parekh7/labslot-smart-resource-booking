@@ -10,6 +10,8 @@ import { NotFoundPage } from '@/features/dashboard/pages/NotFoundPage';
 import { PlaceholderPage } from '@/features/dashboard/pages/PlaceholderPage';
 import { StudentDashboardPage } from '@/features/dashboard/pages/StudentDashboardPage';
 import { UnauthorizedPage } from '@/features/dashboard/pages/UnauthorizedPage';
+import { ResourceBrowsePage } from '@/features/resources/pages/ResourceBrowsePage';
+import { ResourceDetailsPage } from '@/features/resources/pages/ResourceDetailsPage';
 import { useAuth } from '@/hooks/useAuth';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { PublicOnlyRoute } from '@/routes/PublicOnlyRoute';
@@ -57,16 +59,12 @@ export function App() {
                 <Route path="/faculty/dashboard" element={<FacultyDashboardPage />} />
               </Route>
 
+              <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'FACULTY', 'ADMIN']} />}>
+                <Route path="/resources" element={<ResourceBrowsePage />} />
+                <Route path="/resources/:id" element={<ResourceDetailsPage />} />
+              </Route>
+
               <Route element={<ProtectedRoute allowedRoles={['STUDENT', 'FACULTY']} />}>
-                <Route
-                  path="/resources"
-                  element={
-                    <PlaceholderPage
-                      title="Browse Resources"
-                      description="Active university laboratories and equipment available for reservation."
-                    />
-                  }
-                />
                 <Route
                   path="/bookings/me"
                   element={
