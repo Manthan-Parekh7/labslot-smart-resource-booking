@@ -17,3 +17,11 @@ export async function getResourceById(id, signal) {
   });
   return response.data;
 }
+
+export async function checkResourceAvailability(resourceId, startTime, endTime, signal) {
+  const response = await apiClient.get(`/resources/${resourceId}/availability`, {
+    params: { startTime, endTime },
+    signal,
+  });
+  return response.data;
+}

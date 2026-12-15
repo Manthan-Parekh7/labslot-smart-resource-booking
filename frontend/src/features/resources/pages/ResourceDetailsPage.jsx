@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
-import { ArrowLeft, CalendarClock, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
+import { ResourceAvailabilityChecker } from '@/features/resources/components/ResourceAvailabilityChecker';
 import { ResourceStatusBadge } from '@/features/resources/components/ResourceStatusBadge';
 import { getResourceById } from '@/features/resources/services/resourceService';
 import { extractApiError } from '@/services/apiClient';
@@ -100,9 +101,7 @@ export function ResourceDetailsPage() {
             <CardDescription>{errorState.message}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!errorState.notFound && (
-              <Alert variant="error">{errorState.message}</Alert>
-            )}
+            {!errorState.notFound && <Alert variant="error">{errorState.message}</Alert>}
             <div className="flex flex-wrap gap-3">
               <Link to="/resources">
                 <Button variant="secondary">Return to Browse Resources</Button>
@@ -116,64 +115,53 @@ export function ResourceDetailsPage() {
           </CardContent>
         </Card>
       ) : resource ? (
-        <Card>
-          <CardHeader className="space-y-4">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="bg-slate-100 text-slate-700 border-slate-200">
-                    {resource.category}
-                  </Badge>
-                  <ResourceStatusBadge status={resource.status} />
+        <div className="space-y-6">
+          <Card>
+            <CardHeader className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-slate-100 text-slate-700 border-slate-200">
+                  {resource.category}
+                </Badge>
+                <ResourceStatusBadge status={resource.status} />
+              </div>
+              <CardTitle className="text-2xl">{resource.name}</CardTitle>
+              <CardDescription className="text-sm leading-relaxed text-slate-600">
+                {resource.description || 'No description provided for this resource.'}
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent>
+              <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">Resource ID</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">{resource.id}</dd>
                 </div>
-                <CardTitle className="text-2xl">{resource.name}</CardTitle>
-              </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">Category</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">{resource.category}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">Status</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">{resource.status}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">Created</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">
+                    {formatLocalTimestamp(resource.createdAt)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">Last Updated</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">
+                    {formatLocalTimestamp(resource.updatedAt)}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
 
-              <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                <Button disabled title="Availability checking will be enabled in the next milestone">
-                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                  Check Availability
-                </Button>
-                <span className="text-xs text-slate-500">
-                  Availability check coming in next milestone
-                </span>
-              </div>
-            </div>
-
-            <CardDescription className="text-sm leading-relaxed text-slate-600">
-              {resource.description || 'No description provided for this resource.'}
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <dt className="text-xs font-medium text-slate-500 uppercase">Resource ID</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">{resource.id}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500 uppercase">Category</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">{resource.category}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500 uppercase">Status</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">{resource.status}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500 uppercase">Created</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">
-                  {formatLocalTimestamp(resource.createdAt)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-slate-500 uppercase">Last Updated</dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">
-                  {formatLocalTimestamp(resource.updatedAt)}
-                </dd>
-              </div>
-            </dl>
-          </CardContent>
-        </Card>
+          <ResourceAvailabilityChecker resourceId={resource.id} />
+        </div>
       ) : null}
     </div>
   );
