@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { CalendarClock, Loader2 } from 'lucide-react';
+import { CalendarCheck2, CalendarClock, Loader2 } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input, Label } from '@/components/ui/Input';
+import { BookingConfirmationDialog } from '@/features/bookings/components/BookingConfirmationDialog';
+import { BookingSuccess } from '@/features/bookings/components/BookingSuccess';
+import {
+  classifyBookingError,
+  createBooking,
+} from '@/features/bookings/services/bookingService';
+import {
+  clearPendingIdempotencyKey,
+  getOrCreateIdempotencyKey,
+} from '@/features/bookings/utils/idempotency';
 import { checkResourceAvailability } from '@/features/resources/services/resourceService';
 import {
   formatLocalInterval,
   getTodayLocalDateString,
   parseLocalDateTime,
 } from '@/features/resources/utils/availabilityTime';
+import { useAuth } from '@/hooks/useAuth';
 import { extractApiError } from '@/services/apiClient';
 
 function formatApiErrorMessage(apiError) {
@@ -58,7 +69,8 @@ function getUnavailableDisplay(reason) {
   }
 }
 
-export function ResourceAvailabilityChecker({ resourceId }) {
+export function ResourceAvailabilityChecker({ resource }) {
+  const { user } = useAuth();
   const todayLocalDate = getTodayLocalDateString();
 
   const [date, setDate] = useState(todayLocalDate);
@@ -69,14 +81,22 @@ export function ResourceAvailabilityChecker({ resourceId }) {
   const [availabilityResult, setAvailabilityResult] = useState(null);
   const [apiErrorMessage, setApiErrorMessage] = useState('');
 
+  const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
+  const [isBookingSubmitting, setIsBookingSubmitting] = useState(false);
+  const [bookingErrorInfo, setBookingErrorInfo] = useState(null);
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
+
   const abortControllerRef = useRef(null);
   const activeRequestIdRef = useRef(0);
+  const bookingAbortRef = useRef(null);
 
   useEffect(() => {
     return () => {
       activeRequestIdRef.current += 1;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      bookingAbortRef.current?.abort();
+      bookingAbortRef.current = null;
     };
   }, []);
 
@@ -87,6 +107,8 @@ export function ResourceAvailabilityChecker({ resourceId }) {
     setIsChecking(false);
     setAvailabilityResult(null);
     setApiErrorMessage('');
+    setIsBookingDialogOpen(false);
+    setBookingErrorInfo(null);
     if (fieldName) {
       setFieldErrors((prev) => {
         if (!prev[fieldName] && !prev.interval) {
@@ -174,7 +196,7 @@ export function ResourceAvailabilityChecker({ resourceId }) {
 
     try {
       const data = await checkResourceAvailability(
-        resourceId,
+        resource.id,
         startIso,
         endIso,
         controller.signal
@@ -198,6 +220,68 @@ export function ResourceAvailabilityChecker({ resourceId }) {
     }
   };
 
+  const handleConfirmBooking = async () => {
+    if (isBookingSubmitting || availabilityResult?.available !== true) {
+      return;
+    }
+
+    const payload = {
+      resourceId: resource.id,
+      startTime: availabilityResult.startTime,
+      endTime: availabilityResult.endTime,
+    };
+
+    const idempotencyKey = getOrCreateIdempotencyKey(user?.id, payload);
+    const controller = new AbortController();
+    bookingAbortRef.current = controller;
+
+    setIsBookingSubmitting(true);
+    setBookingErrorInfo(null);
+
+    try {
+      const created = await createBooking(payload, idempotencyKey, controller.signal);
+      if (!controller.signal.aborted) {
+        clearPendingIdempotencyKey(user?.id, payload);
+        setIsBookingDialogOpen(false);
+        setAvailabilityResult(null);
+        setConfirmedBooking(created);
+      }
+    } catch (error) {
+      if (axios.isCancel(error) || error.name === 'CanceledError') {
+        return;
+      }
+      if (!controller.signal.aborted) {
+        const apiError = extractApiError(error);
+        const classified = classifyBookingError(apiError);
+        // Preserve the pending idempotency key on retryable network/5xx errors or mismatch;
+        // retire it only on definitive non-retryable outcomes (e.g. slot conflict, 400, 403, 404).
+        if (!classified.retryable && classified.kind !== 'IDEMPOTENCY_MISMATCH') {
+          clearPendingIdempotencyKey(user?.id, payload);
+        }
+        setBookingErrorInfo(classified);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsBookingSubmitting(false);
+        bookingAbortRef.current = null;
+      }
+    }
+  };
+
+  if (confirmedBooking) {
+    return (
+      <BookingSuccess
+        booking={confirmedBooking}
+        resource={resource}
+        onBookAnother={() => {
+          setConfirmedBooking(null);
+          setAvailabilityResult(null);
+          setBookingErrorInfo(null);
+        }}
+      />
+    );
+  }
+
   const renderResult = () => {
     if (!availabilityResult) {
       return null;
@@ -210,14 +294,35 @@ export function ResourceAvailabilityChecker({ resourceId }) {
 
     if (availabilityResult.available === true) {
       return (
-        <Alert variant="success" title="Available">
-          <p>Resource is available for the selected time.</p>
-          {intervalLabel && (
-            <p className="mt-1 text-xs font-medium text-emerald-900">
-              Selected interval (local time): {intervalLabel}
-            </p>
-          )}
-        </Alert>
+        <div className="space-y-4">
+          <Alert variant="success" title="Available">
+            <p>Resource is available for the selected time.</p>
+            {intervalLabel && (
+              <p className="mt-1 text-xs font-medium text-emerald-900">
+                Selected interval (local time): {intervalLabel}
+              </p>
+            )}
+          </Alert>
+
+          <div className="flex flex-col gap-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-900">
+                Ready to reserve {resource.name}
+              </p>
+              <p className="text-xs text-slate-600">{intervalLabel}</p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => {
+                setBookingErrorInfo(null);
+                setIsBookingDialogOpen(true);
+              }}
+            >
+              <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+              Book Resource
+            </Button>
+          </div>
+        </div>
       );
     }
 
@@ -235,99 +340,117 @@ export function ResourceAvailabilityChecker({ resourceId }) {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-2">
-          <CalendarClock className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-          <CardTitle className="text-lg">Check Availability</CardTitle>
-        </div>
-        <CardDescription>
-          Select a date and time interval in your local timezone to check whether this resource is open for booking.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <form onSubmit={handleSubmit} noValidate className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <Label htmlFor="availability-date">Date</Label>
-              <Input
-                id="availability-date"
-                type="date"
-                min={todayLocalDate}
-                value={date}
-                onChange={(e) => {
-                  setDate(e.target.value);
-                  clearStaleState('date');
-                }}
-                hasError={Boolean(fieldErrors.date)}
-                className="mt-1.5"
-              />
-              {fieldErrors.date && (
-                <p className="mt-1.5 text-xs text-red-600">{fieldErrors.date}</p>
-              )}
-            </div>
-
-            <div>
-              <Label htmlFor="availability-start-time">Start time</Label>
-              <Input
-                id="availability-start-time"
-                type="time"
-                value={startTime}
-                onChange={(e) => {
-                  setStartTime(e.target.value);
-                  clearStaleState('startTime');
-                }}
-                hasError={Boolean(fieldErrors.startTime)}
-                className="mt-1.5"
-              />
-              {fieldErrors.startTime && (
-                <p className="mt-1.5 text-xs text-red-600">{fieldErrors.startTime}</p>
-              )}
-            </div>
-
-            <div>
-              <Label htmlFor="availability-end-time">End time</Label>
-              <Input
-                id="availability-end-time"
-                type="time"
-                value={endTime}
-                onChange={(e) => {
-                  setEndTime(e.target.value);
-                  clearStaleState('endTime');
-                }}
-                hasError={Boolean(fieldErrors.endTime)}
-                className="mt-1.5"
-              />
-              {fieldErrors.endTime && (
-                <p className="mt-1.5 text-xs text-red-600">{fieldErrors.endTime}</p>
-              )}
-            </div>
+    <>
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <CalendarClock className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+            <CardTitle className="text-lg">Check Availability &amp; Book</CardTitle>
           </div>
+          <CardDescription>
+            Select a date and time interval in your local timezone to check whether this resource is open for booking.
+          </CardDescription>
+        </CardHeader>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">
-              Times are interpreted in your browser&apos;s local timezone and checked against UTC reservations.
-            </p>
-            <Button type="submit" disabled={isChecking}>
-              {isChecking ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Checking availability...
-                </>
-              ) : (
-                <>
-                  <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                  Check Availability
-                </>
-              )}
-            </Button>
-          </div>
+        <CardContent>
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="availability-date">Date</Label>
+                <Input
+                  id="availability-date"
+                  type="date"
+                  min={todayLocalDate}
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value);
+                    clearStaleState('date');
+                  }}
+                  hasError={Boolean(fieldErrors.date)}
+                  className="mt-1.5"
+                />
+                {fieldErrors.date && (
+                  <p className="mt-1.5 text-xs text-red-600">{fieldErrors.date}</p>
+                )}
+              </div>
 
-          {apiErrorMessage && <Alert variant="error">{apiErrorMessage}</Alert>}
-          {renderResult()}
-        </form>
-      </CardContent>
-    </Card>
+              <div>
+                <Label htmlFor="availability-start-time">Start time</Label>
+                <Input
+                  id="availability-start-time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => {
+                    setStartTime(e.target.value);
+                    clearStaleState('startTime');
+                  }}
+                  hasError={Boolean(fieldErrors.startTime)}
+                  className="mt-1.5"
+                />
+                {fieldErrors.startTime && (
+                  <p className="mt-1.5 text-xs text-red-600">{fieldErrors.startTime}</p>
+                )}
+              </div>
+
+              <div>
+                <Label htmlFor="availability-end-time">End time</Label>
+                <Input
+                  id="availability-end-time"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => {
+                    setEndTime(e.target.value);
+                    clearStaleState('endTime');
+                  }}
+                  hasError={Boolean(fieldErrors.endTime)}
+                  className="mt-1.5"
+                />
+                {fieldErrors.endTime && (
+                  <p className="mt-1.5 text-xs text-red-600">{fieldErrors.endTime}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-500">
+                Times are interpreted in your browser&apos;s local timezone and checked against UTC reservations.
+              </p>
+              <Button type="submit" disabled={isChecking}>
+                {isChecking ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Checking availability...
+                  </>
+                ) : (
+                  <>
+                    <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                    Check Availability
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {apiErrorMessage && <Alert variant="error">{apiErrorMessage}</Alert>}
+            {renderResult()}
+          </form>
+        </CardContent>
+      </Card>
+
+      <BookingConfirmationDialog
+        isOpen={isBookingDialogOpen}
+        resource={resource}
+        startTime={availabilityResult?.startTime}
+        endTime={availabilityResult?.endTime}
+        isSubmitting={isBookingSubmitting}
+        errorInfo={bookingErrorInfo}
+        onConfirm={handleConfirmBooking}
+        onClose={() => {
+          if (!isBookingSubmitting) {
+            setIsBookingDialogOpen(false);
+            setBookingErrorInfo(null);
+          }
+        }}
+      />
+    </>
   );
 }

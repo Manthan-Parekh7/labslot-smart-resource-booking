@@ -160,7 +160,7 @@ export function ResourceDetailsPage() {
             </CardContent>
           </Card>
 
-          <ResourceAvailabilityChecker resourceId={resource.id} />
+          <ResourceAvailabilityChecker resource={resource} />
         </div>
       ) : null}
     </div>
