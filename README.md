@@ -402,18 +402,6 @@ All endpoints are served under `/api/v1` and require a valid `Authorization: Bea
 
 ---
 
-## UI Screenshots
-
-> **Note:** The images below are **placeholders**; UI screenshots have not yet been captured into `docs/screenshots/`.
-
-- `[Placeholder: Login & Student Registration Screens]`
-- `[Placeholder: Resource Discovery & Availability Checker]`
-- `[Placeholder: Booking Confirmation & Idempotency Replay Flow]`
-- `[Placeholder: My Bookings & Cancellation Flow]`
-- `[Placeholder: Admin Dashboard, Resource Management & User Management]`
-
----
-
 ## Known Limitations & Future Enhancements
 
 - **RabbitMQ & Transactional Outbox (Not Yet Implemented):** `rabbitmq:4-management` is provisioned in [docker-compose.yml](./docker-compose.yml) and `spring-boot-starter-rabbitmq` is included in [pom.xml](./backend/pom.xml), but asynchronous event publishing (transactional outbox table, publisher confirms, idempotent consumers, DLQ/DLX) and email/notification delivery are **not yet implemented**.
