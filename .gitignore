@@ -6,6 +6,8 @@
 # Frontend build & dependencies
 node_modules/
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 
 # Compiled class file
 *.class
