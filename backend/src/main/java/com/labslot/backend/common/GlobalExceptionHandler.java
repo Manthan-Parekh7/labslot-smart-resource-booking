@@ -9,6 +9,7 @@ import com.labslot.backend.booking.BookingNotFoundException;
 import com.labslot.backend.booking.IdempotencyKeyMismatchException;
 import com.labslot.backend.resource.ResourceNotActiveException;
 import com.labslot.backend.resource.ResourceNotFoundException;
+import com.labslot.backend.user.UserManagementConflictException;
 import com.labslot.backend.user.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
@@ -132,7 +133,8 @@ public class GlobalExceptionHandler {
             BookingAlreadyCancelledException.class,
             BookingCancellationWindowExpiredException.class,
             IdempotencyKeyMismatchException.class,
-            ResourceNotActiveException.class
+            ResourceNotActiveException.class,
+            UserManagementConflictException.class
     })
     public ResponseEntity<ApiErrorResponse> handleConflict(
             RuntimeException ex,

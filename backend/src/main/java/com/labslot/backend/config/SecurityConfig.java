@@ -1,6 +1,8 @@
 package com.labslot.backend.config;
 
+import com.labslot.backend.auth.ActiveUserJwtValidator;
 import com.labslot.backend.common.ApiErrorResponse;
+import com.labslot.backend.user.UserRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -81,12 +83,17 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey jwtSecretKey, JwtProperties jwtProperties) {
+    public JwtDecoder jwtDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties jwtProperties,
+            UserRepository userRepository
+    ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(jwtProperties.issuer())
+                JwtValidators.createDefaultWithIssuer(jwtProperties.issuer()),
+                new ActiveUserJwtValidator(userRepository)
         );
         decoder.setJwtValidator(validator);
         return decoder;
