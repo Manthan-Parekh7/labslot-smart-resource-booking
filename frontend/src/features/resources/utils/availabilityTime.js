@@ -73,3 +73,22 @@ export function formatLocalInterval(startIso, endIso) {
   }
   return `${start.toLocaleString()} – ${end.toLocaleString()}`;
 }
+
+export function formatLocalDateTime(isoString) {
+  if (!isoString) {
+    return '—';
+  }
+  const date = new Date(isoString);
+  return Number.isNaN(date.getTime()) ? isoString : date.toLocaleString();
+}
+
+export function isBookingCancellable(booking, nowMs = Date.now()) {
+  if (!booking || booking.status !== 'CONFIRMED' || !booking.startTime) {
+    return false;
+  }
+  const startMs = Date.parse(booking.startTime);
+  if (Number.isNaN(startMs)) {
+    return false;
+  }
+  return nowMs < startMs;
+}

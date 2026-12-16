@@ -29,6 +29,17 @@ export async function getMyBookings(
   return response.data;
 }
 
+export async function getAllBookings(
+  { page = 0, size = 20, sort = 'createdAt,desc' } = {},
+  signal
+) {
+  const response = await apiClient.get('/bookings', {
+    params: { page, size, sort },
+    signal,
+  });
+  return response.data;
+}
+
 export async function getBookingById(bookingId, signal) {
   const response = await apiClient.get(`/bookings/${bookingId}`, {
     signal,
