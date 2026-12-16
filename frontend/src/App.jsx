@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/features/dashboard/pages/NotFoundPage';
 import { PlaceholderPage } from '@/features/dashboard/pages/PlaceholderPage';
 import { StudentDashboardPage } from '@/features/dashboard/pages/StudentDashboardPage';
 import { UnauthorizedPage } from '@/features/dashboard/pages/UnauthorizedPage';
+import { AdminResourcesPage } from '@/features/resources/pages/AdminResourcesPage';
 import { ResourceBrowsePage } from '@/features/resources/pages/ResourceBrowsePage';
 import { ResourceDetailsPage } from '@/features/resources/pages/ResourceDetailsPage';
 import { useAuth } from '@/hooks/useAuth';
@@ -70,15 +71,7 @@ export function App() {
 
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-                <Route
-                  path="/admin/resources"
-                  element={
-                    <PlaceholderPage
-                      title="Manage Resources"
-                      description="Create resources, update metadata, and manage operational status."
-                    />
-                  }
-                />
+                <Route path="/admin/resources" element={<AdminResourcesPage />} />
                 <Route
                   path="/admin/bookings"
                   element={
