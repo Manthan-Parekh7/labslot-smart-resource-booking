@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { getDashboardPathForRole } from '@/context/authState';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
+import { AdminBookingsPage } from '@/features/bookings/pages/AdminBookingsPage';
 import { BookingDetailsPage } from '@/features/bookings/pages/BookingDetailsPage';
 import { MyBookingsPage } from '@/features/bookings/pages/MyBookingsPage';
 import { AdminDashboardPage } from '@/features/dashboard/pages/AdminDashboardPage';
@@ -72,12 +73,15 @@ export function App() {
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="/admin/resources" element={<AdminResourcesPage />} />
+                <Route path="/admin/bookings" element={<AdminBookingsPage />} />
                 <Route
-                  path="/admin/bookings"
+                  path="/admin/bookings/:id"
                   element={
-                    <PlaceholderPage
-                      title="All Bookings"
-                      description="Inspect all university resource reservations across users."
+                    <BookingDetailsPage
+                      backTo="/admin/bookings"
+                      backLabel="Back to All Bookings"
+                      showUserId
+                      allowCancellation={false}
                     />
                   }
                 />

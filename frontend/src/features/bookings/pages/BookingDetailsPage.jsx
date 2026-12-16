@@ -20,7 +20,12 @@ import {
 } from '@/features/resources/utils/availabilityTime';
 import { extractApiError } from '@/services/apiClient';
 
-export function BookingDetailsPage() {
+export function BookingDetailsPage({
+  backTo = '/bookings/me',
+  backLabel = 'Back to My Bookings',
+  showUserId = false,
+  allowCancellation = true,
+}) {
   const { id } = useParams();
   const [booking, setBooking] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -126,17 +131,17 @@ export function BookingDetailsPage() {
     }
   };
 
-  const cancellable = isBookingCancellable(booking, nowMs);
+  const cancellable = allowCancellation && isBookingCancellable(booking, nowMs);
 
   return (
     <div className="space-y-6">
       <div>
         <Link
-          to="/bookings/me"
+          to={backTo}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to My Bookings
+          {backLabel}
         </Link>
       </div>
 
@@ -170,8 +175,8 @@ export function BookingDetailsPage() {
           <CardContent className="space-y-4">
             {!errorState.notFound && <Alert variant="error">{errorState.message}</Alert>}
             <div className="flex flex-wrap gap-3">
-              <Link to="/bookings/me">
-                <Button variant="secondary">Return to My Bookings</Button>
+              <Link to={backTo}>
+                <Button variant="secondary">{backLabel}</Button>
               </Link>
               {!errorState.notFound && (
                 <Button onClick={() => setRetryToken((prev) => prev + 1)}>
@@ -200,7 +205,7 @@ export function BookingDetailsPage() {
               </div>
 
               <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                {booking.status === 'CONFIRMED' && (
+                {allowCancellation && booking.status === 'CONFIRMED' && (
                   <>
                     <Button
                       variant="secondary"
@@ -233,6 +238,14 @@ export function BookingDetailsPage() {
                   #{booking.bookingId}
                 </dd>
               </div>
+              {showUserId && (
+                <div>
+                  <dt className="text-xs font-medium text-slate-500 uppercase">User ID</dt>
+                  <dd className="mt-1 text-sm font-medium text-slate-900">
+                    User #{booking.userId}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs font-medium text-slate-500 uppercase">Resource</dt>
                 <dd className="mt-1 text-sm font-medium text-slate-900">
@@ -277,8 +290,8 @@ export function BookingDetailsPage() {
               <Link to={`/resources/${booking.resourceId}`}>
                 <Button variant="secondary">View Resource</Button>
               </Link>
-              <Link to="/bookings/me">
-                <Button variant="secondary">Back to My Bookings</Button>
+              <Link to={backTo}>
+                <Button variant="secondary">{backLabel}</Button>
               </Link>
             </div>
           </CardContent>
