@@ -16,6 +16,8 @@ import { UnauthorizedPage } from '@/features/dashboard/pages/UnauthorizedPage';
 import { AdminResourcesPage } from '@/features/resources/pages/AdminResourcesPage';
 import { ResourceBrowsePage } from '@/features/resources/pages/ResourceBrowsePage';
 import { ResourceDetailsPage } from '@/features/resources/pages/ResourceDetailsPage';
+import { AdminUserDetailsPage } from '@/features/users/pages/AdminUserDetailsPage';
+import { AdminUsersPage } from '@/features/users/pages/AdminUsersPage';
 import { useAuth } from '@/hooks/useAuth';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { PublicOnlyRoute } from '@/routes/PublicOnlyRoute';
@@ -85,15 +87,8 @@ export function App() {
                     />
                   }
                 />
-                <Route
-                  path="/admin/users"
-                  element={
-                    <PlaceholderPage
-                      title="Users"
-                      description="University user accounts and role assignments."
-                    />
-                  }
-                />
+                <Route path="/admin/users" element={<AdminUsersPage />} />
+                <Route path="/admin/users/:id" element={<AdminUserDetailsPage />} />
               </Route>
             </Route>
           </Route>
