@@ -333,7 +333,7 @@ Seeded `ACTIVE` resources: `Computer Science Lab` (`LAB`), `Projector - Seminar 
 
 ```powershell
 Set-Location backend
-./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="-Duser.timezone=UTC"
+.\mvnw.cmd clean test
 ```
 
 ### Frontend Lint & Production Build
